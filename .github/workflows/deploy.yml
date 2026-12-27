@@ -55,7 +55,6 @@ jobs:
       - name: Upload
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          DEPLOY_SSH_KEY_FILES: ${{ secrets.DEPLOY_SSH_KEY_FILES }}
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
           DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
@@ -64,12 +63,9 @@ jobs:
           install -m 600 /dev/null ~/.ssh/json_key
           install -m 600 /dev/null ~/.ssh/files_key
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/json_key
-          printf '%s\n' "$DEPLOY_SSH_KEY_FILES" > ~/.ssh/files_key
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 644 site/*  # the web server must be able to read what we upload
           ssh="ssh -p $DEPLOY_PORT -o IdentitiesOnly=yes -o BatchMode=yes"
           dest="deploy@$DEPLOY_HOST:$REMOTE_DIR/"
-          # Installer first, manifest last: the app never sees a version before its installer is there.
           # The key used decides the site: the server ties each key to one folder.
-          rsync -tpcz --delay-updates -e "$ssh -i $HOME/.ssh/files_key" site/WallpapeuhrsInstall.exe "$dest"
           rsync -tpcz --delay-updates -e "$ssh -i $HOME/.ssh/json_key" site/update.php "$dest"
