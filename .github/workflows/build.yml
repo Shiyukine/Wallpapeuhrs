@@ -1,0 +1,62 @@
+# Builds the Windows installer (x64).
+# Pushing a "v1.2.3" tag also creates a draft GitHub release.
+# Running it by hand (Actions tab > build > Run workflow) builds without releasing.
+#
+# To release:
+#   1. Raise versionName and versionNumber in Wallpapeuhrs/Update.cs, and commit
+#   2. Push a tag with the same name as versionName
+#   3. Write the version notes in the draft release, then publish it: deploy.yml does the rest
+name: build
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run: { shell: bash }
+    env:
+      ISCC: C:\Program Files (x86)\Inno Setup 6\ISCC.exe
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with: { dotnet-version: 11.0.x }
+      - uses: actions/setup-python@v7
+        with: { python-version: '3.13' }
+      - name: Test the manifest script
+        run: python build/test_update_manifest.py
+      - name: Set version
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then set -- "$GITHUB_REF_NAME"; else set --; fi
+          v=$(python build/update_manifest.py version "$@")
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+      # Debug, because Release turns on trimming, which Windows Forms does not support
+      - name: Build the app
+        run: dotnet build Wallpapeuhrs/Wallpapeuhrs.csproj -c Debug -p:Platform=x64 -p:RuntimeIdentifier=win-x64
+      - name: Build the installer
+        run: MSYS_NO_PATHCONV=1 "$ISCC" /DMyAppVersion="$VERSION" build/installer.iss
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-windows
+          if-no-files-found: error
+          path: dist/WallpapeuhrsInstall.exe
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: release-windows, path: out }
+      # The text stays empty on purpose: deploy.yml refuses a release without version notes
+      - run: gh release create "$GITHUB_REF_NAME" out/* --draft --title "$GITHUB_REF_NAME" --notes "" --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}

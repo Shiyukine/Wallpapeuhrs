@@ -334,20 +334,6 @@ namespace Wallpapeuhrs
                 }
             };
             t.Start();
-            System.Windows.Forms.Timer t2 = new System.Windows.Forms.Timer();
-            t2.Interval = 3 * 60 * 60 * 1000;
-            t2.Tick += async (sender, e) =>
-            {
-                await Update.searchUpdatesSilent();
-                if (Update.haveUpdate)
-                {
-                    vname.BackgroundHover = new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#FFFFF500"));
-                    vname.Background = new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#FFE0D700"));
-                    vname.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0, 0, 0));
-                    vname.ToolTip = "Update available - Click to install";
-                }
-            };
-            t2.Start();
             //
             /* Disabled
                 * string a = "";
@@ -446,6 +432,18 @@ namespace Wallpapeuhrs
                 IntPtr handle = new WindowInteropHelper(this).Handle;
                 ForceWindowIntoForeground(handle);
                 inbg = false;
+                async void a()
+                {
+                    await Update.searchUpdatesSilent();
+                    if (Update.haveUpdate)
+                    {
+                        vname.BackgroundHover = new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#FFFFF500"));
+                        vname.Background = new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#FFE0D700"));
+                        vname.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0, 0, 0));
+                        vname.ToolTip = "Update available - Click to install";
+                    }
+                }
+                a();
             }
             if (msg == W32.WM_POWERBROADCAST)
             {

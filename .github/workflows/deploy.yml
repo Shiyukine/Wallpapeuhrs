@@ -1,0 +1,75 @@
+# Uploads the installer of a published release, and the update manifest, to the update server.
+# Also runs by hand: Actions tab > deploy > Run workflow, and pick a release tag
+# (for example after fixing the version notes of the release).
+#
+# The text of the GitHub release is what the app shows as changelog, as plain text.
+#
+# Secrets of the "production" environment (same as AyMusic-Electron):
+#   DEPLOY_SSH_KEY        key of the "deploy" user for aketsuky.com (update.php)
+#   DEPLOY_SSH_KEY_FILES  key of the "deploy" user for the files site (installer)
+#   DEPLOY_HOST           server address
+#   DEPLOY_KNOWN_HOSTS    output of: ssh-keyscan -t ed25519 <host>
+# Repository variable, only if SSH is not on port 22:
+#   DEPLOY_PORT
+#
+# The server limits each key to one site's dl/ folder, so REMOTE_DIR is relative to it.
+name: deploy
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never two uploads at the same time
+concurrency: deploy
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      REMOTE_DIR: Wallpapeuhrs
+      LIVE_MANIFEST: https://aketsuky.com/dl/Wallpapeuhrs/update.php
+    steps:
+      - name: Check that this runs on a tag
+        run: |
+          [ "$GITHUB_REF_TYPE" = tag ] || { echo "::error::Pick a release tag in 'Use workflow from'"; exit 1; }
+      - uses: actions/checkout@v7
+      - name: Get the installer and the version notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir site
+          gh release download "$GITHUB_REF_NAME" --pattern WallpapeuhrsInstall.exe --dir site
+          gh release view "$GITHUB_REF_NAME" --json body --jq .body > notes.txt
+      - name: Write the update manifest
+        run: |
+          live=live.txt
+          curl -fsS --retry 3 "$LIVE_MANIFEST" -o "$live" ||
+            { live=; echo "::warning::Could not read the live manifest: versionNumber was not compared with it"; }
+          python3 build/update_manifest.py write "$GITHUB_REF_NAME" notes.txt "$live" site/update.php
+          cat site/update.php
+      - name: Upload
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_SSH_KEY_FILES: ${{ secrets.DEPLOY_SSH_KEY_FILES }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
+        run: |
+          install -m 700 -d ~/.ssh
+          install -m 600 /dev/null ~/.ssh/json_key
+          install -m 600 /dev/null ~/.ssh/files_key
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/json_key
+          printf '%s\n' "$DEPLOY_SSH_KEY_FILES" > ~/.ssh/files_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 site/*  # the web server must be able to read what we upload
+          ssh="ssh -p $DEPLOY_PORT -o IdentitiesOnly=yes -o BatchMode=yes"
+          dest="deploy@$DEPLOY_HOST:$REMOTE_DIR/"
+          # Installer first, manifest last: the app never sees a version before its installer is there.
+          # The key used decides the site: the server ties each key to one folder.
+          rsync -tpcz --delay-updates -e "$ssh -i $HOME/.ssh/files_key" site/WallpapeuhrsInstall.exe "$dest"
+          rsync -tpcz --delay-updates -e "$ssh -i $HOME/.ssh/json_key" site/update.php "$dest"

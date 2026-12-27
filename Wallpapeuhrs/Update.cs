@@ -12,10 +12,8 @@ namespace Wallpapeuhrs
 {
     public static class Update
     {
-        static string versionName = "v1.2.23";
-        static int versionNumber = 76;
-
-        static Dictionary<string, string> pageCache = new Dictionary<string, string>();
+        static string versionName = "v1.2.24";
+        static int versionNumber = 77;
         static HttpClient httpClient = new HttpClient();
 
         public static string getVersionName()
@@ -32,13 +30,7 @@ namespace Wallpapeuhrs
         {
             try
             {
-                if (!pageCache.ContainsKey(url))
-                {
-                    string script = await httpClient.GetStringAsync(url);
-                    if(!pageCache.ContainsKey(url)) pageCache.Add(url, script);
-                    return script;
-                }
-                else return pageCache[url];
+                return await httpClient.GetStringAsync(url);
             }
             catch
             {
