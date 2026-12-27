@@ -1,5 +1,7 @@
 # Builds the Windows installer (x64).
 # Pushing a "v1.2.3" tag also creates a draft GitHub release.
+# A tag with a suffix ("v1.2.3-1", "v1.2.3-test.1") does too, to test a build:
+# deploy.yml refuses it unless versionName has the same suffix.
 # Running it by hand (Actions tab > build > Run workflow) builds without releasing.
 #
 # To release:

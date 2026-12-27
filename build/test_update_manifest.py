@@ -12,10 +12,13 @@ class ReadVersion(unittest.TestCase):
     def test_reads_name_and_number(self):
         self.assertEqual(um.read_version(SOURCE), ("v1.2.24", 77))
 
+    def test_name_with_suffix(self):
+        self.assertEqual(um.read_version(SOURCE.replace("1.2.24", "1.2.24-1")), ("v1.2.24-1", 77))
+
     def test_real_file(self):
         with open(um.UPDATE_CS, encoding="utf-8-sig") as f:
             name, number = um.read_version(f.read())
-        self.assertRegex(name, r"^v\d+\.\d+\.\d+$")
+        self.assertRegex(name, r"^v\d+\.\d+\.\d+(-[\w.]+)?$")
         self.assertGreaterEqual(number, 77)
 
     def test_missing_version(self):
@@ -48,6 +51,12 @@ class CheckLive(unittest.TestCase):
     def test_newer(self):
         um.check_live("v1.2.24", 77, LIVE)
 
+    def test_suffix_needs_its_own_number(self):
+        live = um.make_manifest("v1.2.24", 77, "- a")
+        um.check_live("v1.2.24-1", 78, live)
+        with self.assertRaises(ValueError):
+            um.check_live("v1.2.24-1", 77, live)
+
     def test_same_release_again(self):
         um.check_live("v1.2.23", 76, LIVE)
 
@@ -71,6 +80,20 @@ class CheckTag(unittest.TestCase):
     def test_mismatch(self):
         with self.assertRaises(ValueError):
             um.check_tag("v1.2.24", "v1.2.25")
+
+
+class TagVersion(unittest.TestCase):
+    def test_same_name(self):
+        self.assertEqual(um.tag_version("v1.2.24", "v1.2.24"), "1.2.24")
+
+    def test_suffix(self):
+        for tag in ("v1.2.24-1", "v1.2.24-test.1"):
+            self.assertEqual(um.tag_version("v1.2.24", tag), tag[1:])
+
+    def test_other_version(self):
+        for tag in ("v1.2.25", "v1.2.25-1", "v1.2.240", "v1.2.24-"):
+            with self.assertRaises(ValueError):
+                um.tag_version("v1.2.24", tag)
 
 
 class WriteManifest(unittest.TestCase):

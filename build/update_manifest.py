@@ -2,9 +2,11 @@
 
 usage:
   python build/update_manifest.py version [tag]
-      Prints the version of Update.cs (1.2.3). Fails if a tag is given and differs.
+      Prints the version of the tag, or of Update.cs without a tag (1.2.3).
+      The tag must be versionName, with or without a suffix (v1.2.3, v1.2.3-1, v1.2.3-test.1).
   python build/update_manifest.py write <tag> <notes file> <live manifest or ""> <output>
       Writes the manifest: "<versionNumber> [|] <versionName>", then the version notes.
+      The tag must be exactly versionName, so a test tag never reaches the users.
 """
 import os
 import re
@@ -25,6 +27,12 @@ def read_version(source):
 def check_tag(name, tag):
     if tag != name:
         raise ValueError("the tag is %s but versionName in Update.cs is %s" % (tag, name))
+
+
+def tag_version(name, tag):
+    if not re.fullmatch(re.escape(name) + r"(-[\w.]+)?", tag):
+        check_tag(name, tag)
+    return tag.lstrip("v")
 
 
 def make_manifest(name, number, notes):
@@ -63,9 +71,7 @@ def write_manifest(path, text):
 def main(args):
     name, number = read_version(read(UPDATE_CS))
     if args[:1] == ["version"] and len(args) <= 2:
-        if len(args) == 2:
-            check_tag(name, args[1])
-        print(name.lstrip("v"))
+        print(tag_version(name, args[1] if len(args) == 2 else name))
     elif args[:1] == ["write"] and len(args) == 5:
         _, tag, notes, live, output = args
         check_tag(name, tag)
